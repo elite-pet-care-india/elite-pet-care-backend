@@ -1,17 +1,17 @@
 {
- "name": "elite-backend",
- "private": true,
- "type": "module",
- "scripts": {
-  "dev": "node --env-file=.env src/server.js",
-  "start": "node --env-file=.env src/server.js"
- },
- "dependencies": {
-  "bcryptjs": "^3.0.3",
-  "express": "^4",
-  "google-auth-library": "^9",
-  "mongoose": "^8",
-  "nodemailer": "^11.4.1",
-  "pg": "^8.23.1"
- }
+  "name": "elite-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file=.env src/server.js",
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^4",
+    "google-auth-library": "^9",
+    "mongoose": "^8",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1"
+  }
 }
