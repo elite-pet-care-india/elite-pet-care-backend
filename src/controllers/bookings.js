@@ -1,6 +1,8 @@
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
 import { query, locked } from '../config/db.js'
 import { fail } from '../config/index.js'
+import { notify } from '../config/whatsapp.js'
+
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 const at = (d, t) => new Date(`${d}T${t}:00+05:30`)
@@ -167,9 +169,10 @@ export const create = (req) =>
     )
     return { ref, orderId: order.id, amount: order.amount, key: process.env.RAZORPAY_KEY_ID }
   })
+export const verify = async (req) => {
+  let paid
 
-export const verify = (req) =>
-  locked(async (db) => {
+  const result = await locked(async (db) => {
     const { orderId, paymentId, signature } = req.body
     const [b] = await db('SELECT * FROM bookings WHERE order_id=$1 AND user_id=$2', [
       String(orderId),
@@ -189,17 +192,18 @@ export const verify = (req) =>
       fail('Payment verification failed')
     }
 
+    // Already paid: don't send WhatsApp again
     if (b.payment_status === 'Paid') return { ref: b.ref, status: b.status }
 
     const path = 'payments/' + encodeURIComponent(paymentId)
     let p = await razorpay(path)
-    if (p.order_id !== b.order_id || p.amount !== Math.round(b.advance * 100)) {
+    if (!p || p.order_id !== b.order_id || p.amount !== Math.round(b.advance * 100)) {
       fail('Payment does not match this booking')
     }
     if (p.status === 'authorized') {
       p = await razorpay(path + '/capture', { amount: p.amount, currency: 'INR' })
     }
-    if (p.status !== 'captured') fail('Payment was not completed')
+    if (p?.status !== 'captured') fail('Payment was not completed')
 
     const [s] = await db('SELECT * FROM services WHERE key=$1', [b.service])
     const free =
@@ -212,5 +216,20 @@ export const verify = (req) =>
       paymentId,
       status,
     ])
+
+    paid = { ...b, status }
     return { ref: b.ref, status }
   })
+
+  // Send WhatsApp only after the payment is saved
+  if (paid) notify(paid).catch(console.error)
+
+  return result
+}
+
+
+export const myBookings = (req) =>
+  query(
+    'SELECT * FROM bookings WHERE user_id=$1 ORDER BY created_at DESC',
+    [req.user.id]
+  )
